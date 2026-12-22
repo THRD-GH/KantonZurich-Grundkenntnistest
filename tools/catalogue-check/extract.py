@@ -76,7 +76,9 @@ def classify(line):
         return ('opt', m2.group(2).strip())
     if re.fullmatch(r'seite\s*\d+\s*/\s*\d+', s.lower()):
         return ('struct',)
-    if re.fullmatch(r'\d+(\.\d+)?', s):
+    if re.fullmatch(r'\d+(\.\d+)?', s):           # heading number, or a wrapped "im Jahr / 2000"
+        return ('number', s)
+    if re.match(r'Karten:\s*©', s):               # picture credit under the map question
         return ('struct',)
     low = s.lower().rstrip(' ?').strip()
     if low in SEC:
@@ -89,9 +91,11 @@ def classify(line):
 def join(frags):
     r = ''
     for f in frags:
-        if r.endswith('­') or r.endswith('-'):   # soft hyphen / hyphen wrap
+        if r.endswith('\u00ad'):                      # soft hyphen: one word split over two lines
             r = r[:-1] + f
-        else:
+        elif r.endswith('-') and not re.match(r'(und|oder)\b', f):
+            r = r + f                                 # real hyphen: "Schneemann-Puppe"
+        else:                                         # includes "stimm- und wahlberechtigt"
             r = (r + ' ' + f) if r else f
     return r.strip()
 
@@ -126,11 +130,14 @@ def parse(lines):
                 anomalies.append({'n': rec['n'], 'options': len(opts), 'question': rec['question'][:70]})
         stem, opts, ans, img, cur, mode = [], [], None, False, None, 'stem'
 
-    for line in lines[start:]:
-        k = classify(line)
+    body = [k for k in map(classify, lines[start:]) if k[0] not in ('blank', 'struct')]
+    for i, k in enumerate(body):
         t = k[0]
-        if t in ('blank', 'struct'):
-            continue
+        if t == 'number':
+            # a heading number is followed by its heading; any other bare number is wrapped text
+            if i + 1 < len(body) and body[i + 1][0] in ('section', 'level'):
+                continue
+            t = 'text'
         if t == 'section': sec = k[1]; continue
         if t == 'level':   lvl = k[1]; continue
         if t == 'answer':  ans = k[1]; flush(); continue

@@ -13,7 +13,7 @@ question set against it. A third command confirms the snapshot is still the live
 | --- | --- |
 | `source.json` | Single source of truth for *where* the catalogue lives: the canton's own `pdf_url` (zh.ch) and the human `page_url`. Both scripts read it. |
 | `extract.py` | Downloads the PDF from `source.json` (or takes a local path) and writes `official-catalogue.txt` (raw text) + `official-catalogue.json` (structured `{n, section, level, question, options[], answer, image}` plus a `_meta` provenance block: `source_url`, `sha256`, `bytes`, `http_last_modified`, `extracted_at`). |
-| `validate.mjs` | Walks `official-catalogue.json` in lock-step with `ALL_QUESTIONS`, matching by German stem (in order, so repeated stems align) and checking that **our marked answer is the one the catalogue marks**. Exits non-zero on any un-accepted discrepancy. Prints the snapshot's provenance header so every run shows which Zürich source it is bound to. |
+| `validate.mjs` | Compares everything a test-taker reads in German: each question, all four options, their order, the correct answer, and the section/level. Only case, spacing and punctuation are ignored. Exits non-zero on any difference not listed in `EXCEPTIONS`. Prints the snapshot's provenance on every run. |
 | `check-source.mjs` | Fetches the live PDF at `source.json`'s `pdf_url` and compares it to the snapshot's recorded fingerprint (size + last-modified, or sha256 with `--hash`). Tells you if the canton has republished the catalogue. |
 | `official-catalogue.txt` / `.json` | The committed snapshot of the official catalogue (regenerate with `extract.py`). |
 
@@ -43,15 +43,13 @@ npm run check:catalogue
 npm run check:catalogue:source            # add -- --hash for a byte-exact sha256 check
 ```
 
-`validate.mjs` prints five buckets and exits `1` if `DISCREPANCIES > 0`:
+`validate.mjs` exits `1` if `DIFFERENCES > 0` and prints our text next to the official text
+for each one. Fix `src/questions.js` to the official wording. The only reason to add an
+entry to `EXCEPTIONS` is a typo in the official PDF. An entry holds both the official text
+and our corrected text, so it stops applying if either one changes.
 
-- **matched** — our answer equals the official one.
-- **image (index)** — picture questions; verified by the catalogue's explicit answer index.
-- **accepted diffs** — our option wording is a known, accepted paraphrase of the official
-  text (same correct answer). Ids + reasons in the `ACCEPTED` map.
-- **not located** — a stem the matcher couldn't line up; inspect by hand.
-- **DISCREPANCIES** — our marked answer does **not** match the official one. Real; fix the
-  data, or — if you've confirmed it's an accepted paraphrase — add the id to `ACCEPTED`.
+The check covers German only. English sits next to it in `questions.js` and has to be
+updated by hand, as do the ten other languages in `src/<lang>.js`.
 
 ## Source
 
@@ -61,12 +59,14 @@ npm run check:catalogue:source            # add -- --hash for a byte-exact sha25
 
 ## Current known state (snapshot in this repo)
 
-Verified against the canton's current PDF (last-modified 2025-05-15) on 2026-10-10.
-350 questions, structure identical (5 sections × Bund/Kanton/Gemeinde). Answer keys:
-**340 matched, 3 image (answer-index verified), 7 accepted paraphrases, 0 discrepancies.**
+Compared with the canton's current PDF (last-modified 2025-05-15) on 2026-12-22:
+**350 questions, 0 differences.** The three picture questions (55, 110, 289) are checked
+by answer letter only, because the PDF has no text for their options.
 
-- **id175 (retirement age)** uses the catalogue's `65 Jahre bei Frauen und Männern`
-  (options 63/64/65/66, correct = 65). The AHV 21 reform raises women's reference age to
-  65, so the equalised wording matches the current official set.
-- Accepted paraphrases: ids 129, 144, 173, 200, 201, 242 (wording reworded, same answer)
-  and 212 (stem carries `sogenannte «Schwarzenbach-Initiative»`; answer verified by hand).
+- Six typos in the official PDF are corrected on purpose: 5 d, 129 a, 129 b, 136 (question),
+  167 d and 211 c. See `EXCEPTIONS`.
+- **id175 (retirement age)** is `65 Jahre bei Frauen und Männern`. A different 65-page edition
+  has the pre-reform 64/65, which is where an earlier wrong edit came from.
+- Until 2026-12-22 some German texts were shortened versions of the official ones (18
+  questions and 38 options). German and English now carry the full wording. The other ten
+  languages still translate the shorter versions: same meaning, less detail.

@@ -8,7 +8,7 @@
   "sha256": "0794d5cea730a53b20460cfa6a22606f339e1f4af9c99e479c1c0ffecc6ac042",
   "bytes": 1211137,
   "http_last_modified": "Thu, 15 May 2025 09:08:48 GMT",
-  "extracted_at": "2026-10-10T01:46:34Z",
+  "extracted_at": "2026-12-22T01:14:03Z",
   "count": 350,
   "image_questions": [
    55,
@@ -400,7 +400,7 @@
    "n": 28,
    "section": 1,
    "level": "bund",
-   "question": "Ab wann sind Schweizerinnen und Schweizer auf Bundesebene stimmund wahlberechtigt?",
+   "question": "Ab wann sind Schweizerinnen und Schweizer auf Bundesebene stimm- und wahlberechtigt?",
    "options": [
     "ab 18 Jahren",
     "ab 21 Jahren",
@@ -3390,7 +3390,7 @@
    "level": "bund",
    "question": "Mit was wurden die Grundlagen der heutigen Beziehungen der Schweiz zur EU gelegt?",
    "options": [
-    "mit der Zustimmung des Stimmvolks zu den Bilateralen Verträgen I im Jahr",
+    "mit der Zustimmung des Stimmvolks zu den Bilateralen Verträgen I im Jahr 2000",
     "mit der Ablehnung des EWR-Beitritts durch die Volksabstimmung im Jahr 1992",
     "mit dem Rückzug des Gesuchs für einen EU-Beitritt der Schweiz im Jahr 2016",
     "mit dem UNO-Beitritt der Schweiz im Jahr 2002"
@@ -4058,7 +4058,7 @@
    "n": 290,
    "section": 4,
    "level": "kanton",
-   "question": "Karten: © BFS, Webseite Statistik Schweiz Geografisch gehört der Kanton Zürich ...",
+   "question": "Geografisch gehört der Kanton Zürich ...",
    "options": [
     "zum Jura.",
     "zur Seenplatte.",
@@ -4786,7 +4786,7 @@
    "n": 342,
    "section": 5,
    "level": "kanton",
-   "question": "Man sagt: Je schneller am Sechseläuten der «Böögg» (SchneemannPuppe) auf dem Scheiterhaufen den Kopf verliert, desto ...",
+   "question": "Man sagt: Je schneller am Sechseläuten der «Böögg» (Schneemann-Puppe) auf dem Scheiterhaufen den Kopf verliert, desto ...",
    "options": [
     "kälter wird der Zürichsee im Sommer.",
     "schöner wird der nächste Sommer.",

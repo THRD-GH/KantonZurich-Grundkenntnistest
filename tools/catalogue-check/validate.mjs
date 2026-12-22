@@ -3,11 +3,11 @@
 //   node tools/catalogue-check/validate.mjs          (npm run check:catalogue)
 //
 // Reads official-catalogue.json (produced by extract.py straight from the canton's
-// own PDF) and walks its questions in lock-step with ALL_QUESTIONS, matching each by
-// its German stem (in order, so repeated stems align) and checking that OUR marked
-// answer is the option the catalogue marks "Richtige Antwort". Image questions (flag /
-// arms / map) carry no option text, so they're cross-checked by answer index instead.
-// Exits non-zero on any un-accepted discrepancy, so it can gate a commit or a schedule.
+// own PDF) and compares EVERYTHING the test-taker reads in German: the question, all
+// four options, their order, the correct answer, and the section/level. Comparison
+// ignores case, spacing and punctuation only. Picture questions (flag / arms / map)
+// carry no option text in the PDF, so there only the answer letter is compared.
+// Exits non-zero on any difference that isn't listed in EXCEPTIONS.
 //
 // To confirm the snapshot itself is still the current official file:
 //   node tools/catalogue-check/check-source.mjs --hash   (npm run check:catalogue:source)
@@ -18,71 +18,65 @@ import fs from 'node:fs';
 const snap = JSON.parse(fs.readFileSync(new URL('./official-catalogue.json', import.meta.url), 'utf8'));
 const CAT = snap.questions, m = snap._meta;
 
-// Picture questions (flag / arms / map): options are images, not text — checked by
-// the explicit answer index the catalogue gives, not by wording.
-const IMAGE = new Set([55, 110, 289]);
-// Questions where our option wording is a known, accepted paraphrase of the official
-// text (same correct answer, different words), plus one matcher limitation. Kept here
-// so they don't re-alarm; each was confirmed by hand against the official catalogue.
-const ACCEPTED = new Map([
-  [129, 'paraphrase of the official Arbeitszeugnis wording'],
-  [144, 'paraphrase (Fristenlösung / 12.-Woche wording)'],
-  [173, 'paraphrase (Berufsbildungszentrum wording)'],
-  [200, 'paraphrase (Quartierverein wording)'],
-  [201, 'paraphrase (Finanzausgleich wording)'],
-  [242, 'paraphrase (Bilaterale Verträge wording)'],
-  [212, 'matcher limitation: "sogenannte «Schwarzenbach-Initiative»" in the stem; answer verified by hand'],
+// Typos in the official PDF that we deliberately correct: [official text, our text].
+// Both sides are pinned, so if the canton changes its wording, or ours drifts, the
+// difference is reported again. Key: "<id>:q" or "<id>:<option a-d>".
+const EXCEPTIONS = new Map([
+  ['5:d', ["Der Bundesrat Entscheidungen mit Abstimmung.",
+    "Der Bundesrat trifft Entscheidungen mit Abstimmung."]],
+  ['129:a', ["eine Liste aller bisherigen Arbeitsstellen eines Arbeitsnehmers",
+    "eine Liste aller bisherigen Arbeitsstellen eines Arbeitnehmers"]],
+  ['129:b', ["eine vom Arbeitnehmer bewertete Leistung des Arbeitsgebers",
+    "eine vom Arbeitnehmer bewertete Leistung des Arbeitgebers"]],
+  ['136:q', ["Was gehört zum Schweizer Sozialversicherungs-Systems?",
+    "Was gehört zum Schweizer Sozialversicherungs-System?"]],
+  ['167:d', ["Wenn Arbeitnehmende finanzielle Schwierigkeiten in der Familie haben, diese jedoch nichts mit dem Betrieb zu tun hat.",
+    "Wenn Arbeitnehmende finanzielle Schwierigkeiten in der Familie haben, diese jedoch nichts mit dem Betrieb zu tun haben."]],
+  ['211:c', ["Arbeitenden bekamen 6 Wochen Ferien.",
+    "Arbeitende bekamen 6 Wochen Ferien."]],
 ]);
 
-const LETTERS = '0-9a-z\\u00df\\u00e0-\\u00ff';
-const norm = s => (s || '').toLowerCase().normalize('NFC').replace(new RegExp(`[^${LETTERS}]`, 'g'), '');
-const catNorm = CAT.map(c => ({ ...c, nstem: norm(c.question) }));
+const norm = s => (s || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const problems = [], used = new Set(), images = [];
 
-let pos = 0, matched = 0;
-const mismatch = [], accepted = [], images = [], notfound = [];
-for (let i = 0; i < ALL_QUESTIONS.length; i++) {
-  const q = ALL_QUESTIONS[i], nq = norm(q.de), key = nq.slice(0, 40), key2 = nq.slice(0, 24);
-  let ci = -1;
-  for (let j = pos; j < catNorm.length; j++) {
-    if (catNorm[j].nstem.includes(key) || catNorm[j].nstem.includes(key2)) { ci = j; break; }
-  }
-  if (ci < 0) {
-    if (ACCEPTED.has(q.id)) { accepted.push(q); } else { notfound.push(q); }
-    continue;
-  }
-  pos = ci + 1;
-  const cat = catNorm[ci];
-  if (cat.image || IMAGE.has(q.id)) {
-    if (q.a === cat.answer) { images.push(q); } else { mismatch.push([q, `image answer index ${cat.answer}`]); }
-    continue;
-  }
-  const ourC = norm(q.opts[q.a].de), catC = norm(cat.options[cat.answer] || '');
-  const ck = ourC.slice(0, Math.min(34, ourC.length));
-  const good = ourC && catC && (catC.startsWith(ck) || ourC.startsWith(catC.slice(0, 34)) || catC === ourC);
-  if (good) { matched++; }
-  else if (ACCEPTED.has(q.id)) { accepted.push(q); }
-  else { mismatch.push([q, cat.options[cat.answer]]); }
+const compare = (id, field, ours, official) => {
+  if (norm(ours) === norm(official)) return;
+  const key = `${id}:${field}`;
+  const [off, fixed] = EXCEPTIONS.get(key) || [];
+  if (off === official && norm(ours) === norm(fixed)) { used.add(key); return; }
+  problems.push([`id${id} ${field === 'q' ? 'question' : 'option ' + field}`, ours, official]);
+};
+
+const byStem = new Map(CAT.map(c => [norm(c.question), c.n]));
+if (ALL_QUESTIONS.length !== CAT.length)
+  problems.push(['number of questions', String(ALL_QUESTIONS.length), String(CAT.length)]);
+
+for (const c of CAT) {
+  const q = ALL_QUESTIONS.find(x => x.id === c.n);
+  if (!q) { problems.push([`catalogue no. ${c.n}`, '(missing)', c.question]); continue; }
+  const elsewhere = byStem.get(norm(q.de));
+  if (elsewhere && elsewhere !== c.n && norm(q.de) !== norm(c.question))
+    problems.push([`id${q.id} position`, `no. ${q.id}`, `no. ${elsewhere} (catalogue renumbered?)`]);
+  compare(q.id, 'q', q.de, c.question);
+  if (q.a !== c.answer) problems.push([`id${q.id} CORRECT ANSWER`, 'abcd'[q.a], 'abcd'[c.answer]]);
+  if (q.lvl !== c.level || parseInt(q.s, 10) !== c.section)
+    problems.push([`id${q.id} section/level`, `${parseInt(q.s, 10)} ${q.lvl}`, `${c.section} ${c.level}`]);
+  if (c.image) { images.push(q.id); continue; }
+  for (let k = 0; k < 4; k++) compare(q.id, 'abcd'[k], q.opts[k]?.de, c.options[k]);
 }
+const stale = [...EXCEPTIONS.keys()].filter(k => !used.has(k));
 
-const short = s => s.length > 50 ? s.slice(0, 49) + '…' : s;
 console.log(`\nSource: ${m.source || 'official catalogue'}`);
 console.log(`  ${m.source_url || m.source_pdf}`);
 console.log(`  sha256 ${(m.sha256 || '?').slice(0, 16)}… · ${m.bytes ?? '?'} bytes · last-modified ${m.http_last_modified || '(n/a)'} · extracted ${m.extracted_at || '(n/a)'}`);
-console.log(`\nCatalogue answer-key check — ${ALL_QUESTIONS.length} questions vs ${CAT.length} in the official catalogue`);
-console.log(`  matched:        ${matched}`);
-console.log(`  image (index):  ${images.length}  [${images.map(q => q.id).join(', ')}]`);
-console.log(`  accepted diffs: ${accepted.length}  [${accepted.map(q => q.id).join(', ')}]`);
-console.log(`  not located:    ${notfound.length}${notfound.length ? '  [' + notfound.map(q => q.id).join(', ') + ']' : ''}`);
-console.log(`  DISCREPANCIES:  ${mismatch.length}`);
-if (mismatch.length) {
-  console.log('\n  Answer differs from the official catalogue:');
-  for (const [q, off] of mismatch) {
-    console.log(`   - id${q.id}: "${short(q.de)}"`);
-    console.log(`       ours:      "${q.opts[q.a].de}"`);
-    console.log(`       official:  ${typeof off === 'string' ? '"' + off.slice(0, 70) + '"' : '(image)'}`);
-  }
-}
-if (notfound.length) console.log('\n  Not located (wording drift or extraction gap - inspect manually).');
-console.log(mismatch.length ? `\nFAIL - ${mismatch.length} discrepancy(ies) to resolve.\n`
-                            : '\nPASS - every answer matches the official catalogue (image/accepted aside).\n');
-process.exit(mismatch.length ? 1 : 0);
+console.log(`\nFull catalogue check: ${ALL_QUESTIONS.length} questions vs ${CAT.length} in the official catalogue`);
+console.log('  compared:       question, 4 options, order, correct answer, section/level');
+console.log(`  image options:  ${images.length}  [${images.join(', ')}]  (answer letter only)`);
+console.log(`  official typos: ${used.size}  [${[...used].join(', ')}]  (corrected on purpose)`);
+if (stale.length) console.log(`  unused exceptions (remove them): ${stale.join(', ')}`);
+console.log(`  DIFFERENCES:    ${problems.length}`);
+for (const [what, ours, official] of problems)
+  console.log(`\n   - ${what}\n       ours:      ${ours}\n       official:  ${official}`);
+console.log(problems.length ? `\nFAIL - ${problems.length} difference(s) to resolve.\n`
+                            : '\nPASS - questions, options and answers all match the official catalogue.\n');
+process.exit(problems.length ? 1 : 0);
