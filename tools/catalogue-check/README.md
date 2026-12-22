@@ -68,5 +68,5 @@ by answer letter only, because the PDF has no text for their options.
 - **id175 (retirement age)** is `65 Jahre bei Frauen und Männern`. A different 65-page edition
   has the pre-reform 64/65, which is where an earlier wrong edit came from.
 - Until 2026-12-22 some German texts were shortened versions of the official ones (18
-  questions and 38 options). German and English now carry the full wording. The other ten
-  languages still translate the shorter versions: same meaning, less detail.
+  questions and 38 options). All twelve languages now carry the full wording. Only the German
+  is checked against the PDF; the translations are not covered by `validate.mjs`.
