@@ -309,7 +309,7 @@ export const IT_CONTENT = {
     305: {"q":"Come si chiama il tradizionale gioco di carte della Svizzera?","o":["Uno","Jass","Poker","Bridge"]},
     306: {"q":"Come si chiama il più grande circo svizzero?","o":["Circo Knie","Circo Busch","Circo Krone","Circo Roncalli"]},
     307: {"q":"Il Carnevale di Basilea viene aperto con il «Morgestraich», un lunedì alle 4 del mattino. Che cosa succede allora?","o":["Tutti i basilesi cominciano a cantare.","I presidenti dei gruppi di carnevale tengono dei discorsi.","Le luci stradali vengono spente e i pifferai e i tamburini iniziano a suonare.","Vengono portate per la città delle scope accese."]},
-    308: {"q":"Come si chiama una disciplina sportiva tradizionale svizzera?","o":["Pallacanestro","Hockey su ghiaccio","Schwingen (lotta svizzera)","Pallavolo"]},
+    308: {"q":"Come si chiama una disciplina sportiva tradizionale svizzera?","o":["Pallacanestro","Hockey su ghiaccio","Schwingen","Pallavolo"]},
     309: {"q":"Quando è la festa nazionale svizzera?","o":["14 luglio","1° agosto","4 luglio","3 ottobre"]},
     310: {"q":"Che cosa significa la sigla SBB?","o":["Ferrovie federali svizzere","Società della borsa svizzera","Associazione del personale teatrale in Svizzera","Società svizzera per la ricerca educativa"]},
     311: {"q":"SBB, BLS, SOB, SZU sono sigle di ... svizzere.","o":["sindacati","associazioni culturali","società ferroviarie","società di funivie"]},
